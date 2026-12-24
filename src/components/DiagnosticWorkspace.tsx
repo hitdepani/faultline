@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
-  Brain,
   CheckCircle2,
-  Compass,
+  GitBranch,
   HelpCircle,
   Loader2,
-  MessageSquareText,
   Sparkles,
   XCircle,
 } from 'lucide-react';
@@ -18,26 +17,36 @@ import {
   classifyFreeformReasoning,
   computeBrierScore,
 } from '../engine/diagnosticEngine';
+import { CounterexampleSimulators } from './CounterexampleSimulators';
 
 interface DiagnosticWorkspaceProps {
   domain: DomainBlueprint;
   activeProbe: DiagnosticProbe;
+  onBackToSubjects: () => void;
   onSelectProbe: (probeId: string) => void;
   onCompleteProbe: (attempt: ProbeAttempt) => void;
   onPassTransfer: (probeId: string, targetNodeId: string, rootCauseNodeId?: string) => void;
-  onInspectNode: (nodeId: string) => void;
+  onOpenSkillMap: (nodeId: string) => void;
   completedAttempts: ProbeAttempt[];
   geminiApiKey: string;
   isDark: boolean;
 }
 
+const CONFIDENCE_LEVELS = [
+  { label: 'Guessing', value: 25 },
+  { label: 'Unsure', value: 50 },
+  { label: 'Confident', value: 80 },
+  { label: '100% Certain', value: 95 },
+];
+
 export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
   domain,
   activeProbe,
+  onBackToSubjects,
   onSelectProbe,
   onCompleteProbe,
   onPassTransfer,
-  onInspectNode,
+  onOpenSkillMap,
   completedAttempts,
   geminiApiKey,
   isDark,
@@ -46,12 +55,15 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
   const [reasoningMode, setReasoningMode] = useState<'select' | 'freeform'>('select');
   const [selectedReasoningId, setSelectedReasoningId] = useState<string>('');
   const [freeformText, setFreeformText] = useState<string>('');
-  const [confidence, setConfidence] = useState<number>(75);
+  const [confidence, setConfidence] = useState<number>(80);
   const [revealedHintLevel, setRevealedHintLevel] = useState<number>(0);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
 
   const [transferOptionId, setTransferOptionId] = useState<string>('');
   const [transferResult, setTransferResult] = useState<'idle' | 'passed' | 'failed'>('idle');
+
+  const probeIdx = domain.probes.findIndex((p) => p.id === activeProbe.id);
+  const nextProbe = domain.probes[probeIdx + 1];
 
   const latestAttempt = [...completedAttempts]
     .reverse()
@@ -61,7 +73,7 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
     setSelectedSurfaceId('');
     setSelectedReasoningId('');
     setFreeformText('');
-    setConfidence(75);
+    setConfidence(80);
     setRevealedHintLevel(0);
     setTransferOptionId('');
     setTransferResult('idle');
@@ -131,9 +143,6 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
 
     setIsAnalyzing(false);
     onCompleteProbe(attempt);
-    if (matchedModel.rootCauseNodeId) {
-      onInspectNode(matchedModel.rootCauseNodeId);
-    }
   };
 
   const handleVerifyTransfer = () => {
@@ -152,43 +161,19 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
     : undefined;
 
   return (
-    <div
-      className={`flex flex-col rounded-xl border ${
-        isDark
-          ? 'border-navy-700/80 bg-navy-900/90 shadow-elevated'
-          : 'border-slate-200 bg-white shadow-sm'
-      }`}
-    >
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5 ${
-          isDark ? 'border-navy-700/70' : 'border-slate-200'
-        }`}
-      >
-        <div className="flex items-center gap-2.5">
-          <div
-            className={`flex h-7 w-7 items-center justify-center rounded-lg border ${
-              isDark
-                ? 'border-ice-400/25 bg-ice-400/10 text-ice-400'
-                : 'border-blue-200 bg-blue-50 text-blue-600'
-            }`}
-          >
-            <Brain className="h-4 w-4" />
-          </div>
-          <div>
-            <h2
-              className={`text-sm font-semibold tracking-tight ${
-                isDark ? 'text-slate-100' : 'text-slate-900'
-              }`}
-            >
-              Two-Tier Diagnostic Probe
-            </h2>
-            <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-              Separating surface exam accuracy from genuine conceptual mastery
-            </p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          onClick={onBackToSubjects}
+          className={`inline-flex items-center gap-1.5 text-sm font-medium transition ${
+            isDark ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <ArrowLeft className="h-4 w-4" />
+          All Subjects
+        </button>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {domain.probes.map((p, idx) => {
             const done = completedAttempts.find((a) => a.probeId === p.id);
             const active = p.id === activeProbe.id;
@@ -196,19 +181,18 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
               <button
                 key={p.id}
                 onClick={() => onSelectProbe(p.id)}
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${
                   active
-                    ? 'border-ice-400/50 bg-ice-400/15 text-ice-400'
+                    ? 'border-sky-400 bg-sky-500/15 text-sky-400'
                     : isDark
-                    ? 'border-navy-700 bg-navy-850 text-slate-400 hover:text-slate-200'
-                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
+                    ? 'border-slate-800 bg-surface text-slate-400 hover:border-slate-700'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
                 }`}
               >
-                <span className="font-mono text-[10px]">0{idx + 1}</span>
-                <span className="hidden sm:inline">{p.title.split(' ').slice(0, 2).join(' ')}</span>
+                <span>Q{idx + 1}</span>
                 {done && (
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${
+                    className={`h-2 w-2 rounded-full ${
                       done.reasoningSound || done.transferPassed
                         ? 'bg-emerald-400'
                         : done.outcome === 'fragile_mastery'
@@ -223,46 +207,36 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
         </div>
       </div>
 
-      <div className="space-y-5 p-5">
-        <div
-          className={`rounded-lg border p-4 ${
-            isDark ? 'border-navy-700 bg-navy-950/80' : 'border-slate-200 bg-slate-50'
-          }`}
-        >
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ice-400">
-              {activeProbe.title}
-            </span>
-            <span
-              className={`rounded-md border px-2 py-0.5 font-mono text-[10px] ${
-                isDark
-                  ? 'border-navy-700 bg-navy-900 text-slate-400'
-                  : 'border-slate-200 bg-white text-slate-500'
-              }`}
-            >
-              {activeProbe.difficulty}
-            </span>
-          </div>
-          <p className={`font-mono text-xs leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}>
-            {activeProbe.surfaceContext}
-          </p>
-          <p
-            className={`mt-2.5 text-sm font-semibold leading-snug ${
-              isDark ? 'text-slate-100' : 'text-slate-900'
-            }`}
-          >
-            {activeProbe.surfaceQuestion}
-          </p>
+      <div
+        className={`rounded-2xl border p-6 sm:p-8 ${
+          isDark ? 'border-slate-800 bg-surface' : 'border-slate-200 bg-white shadow-sm'
+        }`}
+      >
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-sky-400">
+          <span>{domain.shortName}</span>
+          <span>·</span>
+          <span>{activeProbe.title}</span>
         </div>
 
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Tier 1 · Surface Answer
-            </label>
-            <span className="font-mono text-[11px] text-slate-500">What an exam grades</span>
+        <p
+          className={`rounded-xl border px-4 py-3 font-mono text-sm leading-relaxed ${
+            isDark
+              ? 'border-slate-800 bg-canvas text-slate-300'
+              : 'border-slate-200 bg-slate-50 text-slate-700'
+          }`}
+        >
+          {activeProbe.surfaceContext}
+        </p>
+
+        <h2 className="mt-5 text-xl font-bold tracking-tight sm:text-2xl">
+          {activeProbe.surfaceQuestion}
+        </h2>
+
+        <div className="mt-6">
+          <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Step 1 · Pick your answer
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {activeProbe.surfaceOptions.map((opt) => {
               const selected = selectedSurfaceId === opt.id;
               return (
@@ -270,20 +244,20 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
                   key={opt.id}
                   type="button"
                   onClick={() => setSelectedSurfaceId(opt.id)}
-                  className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition ${
+                  className={`flex items-start gap-3 rounded-xl border p-4 text-left text-sm leading-relaxed transition ${
                     selected
-                      ? 'border-ice-400 bg-ice-400/12 text-slate-100 shadow-accent-glow'
+                      ? 'border-sky-400 bg-sky-500/15 text-white'
                       : isDark
-                      ? 'border-navy-700 bg-navy-850/70 text-slate-300 hover:border-navy-600'
+                      ? 'border-slate-800 bg-canvas/70 text-slate-300 hover:border-slate-700'
                       : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                   }`}
                 >
                   <span
-                    className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold uppercase ${
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-xs font-bold uppercase ${
                       selected
-                        ? 'bg-ice-400 text-navy-950'
+                        ? 'bg-sky-400 text-slate-950'
                         : isDark
-                        ? 'bg-navy-800 text-slate-400'
+                        ? 'bg-slate-800 text-slate-400'
                         : 'bg-slate-100 text-slate-500'
                     }`}
                   >
@@ -296,323 +270,289 @@ export const DiagnosticWorkspace: React.FC<DiagnosticWorkspaceProps> = ({
           </div>
         </div>
 
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Tier 2 · Mental Model &amp; Reasoning
-            </label>
-            <div className="flex rounded-lg border border-navy-700 bg-navy-950 p-0.5 text-[11px]">
+        {selectedSurfaceId && (
+          <div className="mt-8 border-t border-slate-800 pt-7">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Step 2 · Why is that true?
+              </div>
               <button
                 type="button"
-                onClick={() => setReasoningMode('select')}
-                className={`rounded-md px-2.5 py-1 font-medium transition ${
-                  reasoningMode === 'select'
-                    ? 'bg-navy-800 text-ice-400'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={() =>
+                  setReasoningMode((m) => (m === 'select' ? 'freeform' : 'select'))
+                }
+                className="text-xs font-medium text-sky-400 hover:underline"
               >
-                Mental Models
-              </button>
-              <button
-                type="button"
-                onClick={() => setReasoningMode('freeform')}
-                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
-                  reasoningMode === 'freeform'
-                    ? 'bg-navy-800 text-ice-400'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <MessageSquareText className="h-3 w-3" />
-                Write My Own
+                {reasoningMode === 'select'
+                  ? 'Prefer to type your own explanation?'
+                  : 'Switch back to quick choices'}
               </button>
             </div>
-          </div>
 
-          {reasoningMode === 'select' ? (
-            <div className="space-y-2">
-              {activeProbe.reasoningModels.map((model) => {
-                const selected = selectedReasoningId === model.id;
-                return (
-                  <button
-                    key={model.id}
-                    type="button"
-                    onClick={() => setSelectedReasoningId(model.id)}
-                    className={`flex w-full items-start gap-3 rounded-lg border px-3.5 py-2.5 text-left text-xs leading-relaxed transition ${
-                      selected
-                        ? 'border-ice-400 bg-ice-400/12 text-slate-100'
-                        : isDark
-                        ? 'border-navy-700 bg-navy-850/70 text-slate-300 hover:border-navy-600'
-                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                    }`}
-                  >
-                    <span
-                      className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full border ${
+            {reasoningMode === 'select' ? (
+              <div className="space-y-2.5">
+                {activeProbe.reasoningModels.map((model) => {
+                  const selected = selectedReasoningId === model.id;
+                  return (
+                    <button
+                      key={model.id}
+                      type="button"
+                      onClick={() => setSelectedReasoningId(model.id)}
+                      className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left text-sm leading-relaxed transition ${
                         selected
-                          ? 'border-ice-400 bg-ice-400'
+                          ? 'border-sky-400 bg-sky-500/15 text-white'
                           : isDark
-                          ? 'border-slate-600'
-                          : 'border-slate-300'
+                          ? 'border-slate-800 bg-canvas/70 text-slate-300 hover:border-slate-700'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                       }`}
-                    />
-                    <span>{model.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="space-y-2">
+                    >
+                      <span
+                        className={`mt-1.5 h-3 w-3 shrink-0 rounded-full border ${
+                          selected ? 'border-sky-400 bg-sky-400' : 'border-slate-600'
+                        }`}
+                      />
+                      <span>{model.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
               <textarea
                 rows={3}
                 value={freeformText}
                 onChange={(e) => setFreeformText(e.target.value)}
-                placeholder="Explain in your own words WHY your answer holds. FaultLine maps your explanation to the misconception ontology..."
-                className={`w-full rounded-lg border p-3 text-xs leading-relaxed outline-none transition focus:border-ice-400 ${
+                placeholder="Explain in 1–2 sentences why your answer makes sense..."
+                className={`w-full rounded-xl border p-4 text-sm leading-relaxed outline-none focus:border-sky-400 ${
                   isDark
-                    ? 'border-navy-700 bg-navy-950 text-slate-100 placeholder:text-slate-500'
+                    ? 'border-slate-800 bg-canvas text-slate-100 placeholder:text-slate-500'
                     : 'border-slate-200 bg-white text-slate-800 placeholder:text-slate-400'
                 }`}
               />
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
-                <span>
-                  Engine:{' '}
-                  <strong className="font-mono text-ice-400">
-                    {geminiApiKey.trim().length > 10
-                      ? 'Live Gemini 2.0 Flash + BKT'
-                      : 'Deterministic NLP + BKT Classifier'}
-                  </strong>
-                </span>
-                <span className="font-mono">{freeformText.trim().length} chars</span>
+            )}
+
+            <div className="mt-7 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Step 3 · How sure are you?
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {CONFIDENCE_LEVELS.map((lvl) => (
+                    <button
+                      key={lvl.value}
+                      type="button"
+                      onClick={() => setConfidence(lvl.value)}
+                      className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                        confidence === lvl.value
+                          ? 'border-sky-400 bg-sky-500/15 text-sky-400'
+                          : isDark
+                          ? 'border-slate-800 bg-canvas text-slate-400 hover:text-slate-200'
+                          : 'border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {lvl.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRevealedHintLevel((l) => Math.min(3, l + 1))}
+                  disabled={revealedHintLevel >= 3}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-sky-400 disabled:opacity-40"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                  Hint ({revealedHintLevel}/3)
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={!canSubmit || isAnalyzing}
+                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isAnalyzing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Checking...
+                    </>
+                  ) : (
+                    <>
+                      Check Understanding
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
               </div>
             </div>
-          )}
-        </div>
-
-        <div
-          className={`flex flex-col gap-4 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between ${
-            isDark ? 'border-navy-700 bg-navy-950/60' : 'border-slate-200 bg-slate-50'
-          }`}
-        >
-          <div className="flex-1">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
-              <span className="font-semibold text-slate-300">
-                Tier 3 · Metacognitive Confidence
-              </span>
-              <span className="font-mono font-semibold text-ice-400">{confidence}%</span>
-            </div>
-            <input
-              type="range"
-              min={10}
-              max={100}
-              step={5}
-              value={confidence}
-              onChange={(e) => setConfidence(Number(e.target.value))}
-              className="fl-slider w-full bg-navy-700"
-            />
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setRevealedHintLevel((l) => Math.min(3, l + 1))}
-              disabled={revealedHintLevel >= 3}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition disabled:opacity-45 ${
-                isDark
-                  ? 'border-navy-700 bg-navy-900 text-slate-300 hover:border-navy-600'
-                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-              }`}
-            >
-              <HelpCircle className="h-3.5 w-3.5 text-ice-400" />
-              Socratic Hint ({revealedHintLevel}/3)
-            </button>
-
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit || isAnalyzing}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-cobalt-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-cobalt-600 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {isAnalyzing ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  Diagnosing...
-                </>
-              ) : (
-                <>
-                  Run Diagnostic
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {revealedHintLevel > 0 && (
-          <div className="space-y-2 rounded-lg border border-ice-400/25 bg-ice-400/5 p-3.5">
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ice-400">
-              <Compass className="h-3.5 w-3.5" />
-              SOCRATIC SUPPORT LADDER (ZERO GRADE PENALTY)
-            </div>
-            {activeProbe.socraticHints.slice(0, revealedHintLevel).map((hint) => (
-              <div
-                key={hint.level}
-                className={`rounded-md border px-3 py-2 text-xs ${
-                  isDark
-                    ? 'border-navy-700/80 bg-navy-900/90 text-slate-300'
-                    : 'border-slate-200 bg-white text-slate-700'
-                }`}
-              >
-                <span className="font-mono text-[10px] font-semibold text-ice-400">
-                  L{hint.level} · {hint.title.toUpperCase()}:{' '}
-                </span>
-                {hint.prompt}
-              </div>
-            ))}
           </div>
         )}
 
-        {latestAttempt && (
+        {revealedHintLevel > 0 && (
+          <div className="mt-6 space-y-2 rounded-xl border border-sky-500/25 bg-sky-500/10 p-4">
+            <div className="text-xs font-semibold text-sky-400">Guided Hints (No Score Penalty)</div>
+            {activeProbe.socraticHints.slice(0, revealedHintLevel).map((h) => (
+              <p key={h.level} className="text-sm leading-relaxed text-slate-200">
+                <strong className="text-sky-300">{h.title}:</strong> {h.prompt}
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {latestAttempt && (
+        <div className="space-y-6">
           <div
-            className={`space-y-4 rounded-xl border p-4 ${
+            className={`rounded-2xl border p-6 ${
               latestAttempt.outcome === 'true_mastery' || latestAttempt.transferPassed
-                ? 'border-emerald-500/35 bg-emerald-500/8'
+                ? 'border-emerald-500/40 bg-emerald-500/10'
                 : latestAttempt.outcome === 'fragile_mastery'
-                ? 'border-amber-500/40 bg-amber-500/8'
-                : 'border-rose-500/40 bg-rose-500/8'
+                ? 'border-amber-500/40 bg-amber-500/10'
+                : 'border-rose-500/40 bg-rose-500/10'
             }`}
           >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
                 {latestAttempt.outcome === 'true_mastery' || latestAttempt.transferPassed ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <CheckCircle2 className="h-6 w-6 text-emerald-400" />
                 ) : latestAttempt.outcome === 'fragile_mastery' ? (
-                  <AlertTriangle className="h-4 w-4 text-amber-400" />
+                  <AlertTriangle className="h-6 w-6 text-amber-400" />
                 ) : (
-                  <XCircle className="h-4 w-4 text-rose-400" />
+                  <XCircle className="h-6 w-6 text-rose-400" />
                 )}
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-100">
+                <h3 className="text-lg font-bold">
                   {latestAttempt.transferPassed
-                    ? 'Mental Model Repaired · Transfer Verified'
+                    ? 'Gap Fixed — Understanding Verified!'
                     : latestAttempt.outcome === 'true_mastery'
-                    ? 'Verified True Mastery'
+                    ? 'Solid Mastery — Right Answer & Sound Reasoning'
                     : latestAttempt.outcome === 'fragile_mastery'
-                    ? 'Illusion of Competence Detected (Fragile Mastery)'
-                    : latestAttempt.outcome === 'high_confidence_misconception'
-                    ? 'High-Confidence Misconception (Hypercorrection Zone)'
-                    : latestAttempt.outcome === 'lucky_guess'
-                    ? 'Underconfident Mastery / Lucky Guess'
-                    : 'Calibrated Conceptual Gap'}
-                </span>
+                    ? 'Hidden Gap Found — Right Answer, Shaky Reasoning'
+                    : 'Concept Gap Detected'}
+                </h3>
               </div>
 
-              <div className="flex items-center gap-2 font-mono text-[11px]">
-                <span className="rounded border border-navy-700 bg-navy-950/80 px-2 py-0.5 text-slate-300">
-                  Exam Score: {latestAttempt.surfaceCorrect ? '100%' : '0%'}
+              <div className="flex items-center gap-3 font-mono text-xs">
+                <span className="rounded-lg bg-slate-900/80 px-3 py-1.5 text-slate-200">
+                  Exam Grade: <strong>{latestAttempt.surfaceCorrect ? '100%' : '0%'}</strong>
                 </span>
-                <span className="rounded border border-navy-700 bg-navy-950/80 px-2 py-0.5 text-ice-400">
-                  Brier: {latestAttempt.brierScore.toFixed(2)}
+                <span className="rounded-lg bg-slate-900/80 px-3 py-1.5 text-sky-400">
+                  Real Mastery:{' '}
+                  <strong>
+                    {latestAttempt.reasoningSound || latestAttempt.transferPassed
+                      ? 'Verified'
+                      : 'Gap Found'}
+                  </strong>
                 </span>
               </div>
             </div>
 
-            <p className="text-xs leading-relaxed text-slate-200">
+            <p className="mt-3 text-sm leading-relaxed text-slate-200">
               {latestAttempt.aiFeedback ||
                 activeProbe.reasoningModels.find((m) => m.id === latestAttempt.selectedReasoningId)
                   ?.explanation}
             </p>
 
             {rootCauseNode && !latestAttempt.transferPassed && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-navy-700/80 bg-navy-950/75 px-3.5 py-2.5 text-xs">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-950/60 px-4 py-3 text-sm">
                 <div>
-                  <span className="font-mono text-[10px] font-semibold text-rose-400">
-                    BACK-PROPAGATED ROOT CAUSE:{' '}
-                  </span>
-                  <span className="font-semibold text-slate-100">{rootCauseNode.label}</span>
-                  {latestAttempt.misconceptionCode && (
-                    <span className="ml-2 font-mono text-[11px] text-slate-400">
-                      ({latestAttempt.misconceptionCode})
-                    </span>
-                  )}
+                  <span className="text-slate-400">Root skill causing this gap: </span>
+                  <strong className="text-white">{rootCauseNode.label}</strong>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onInspectNode(rootCauseNode.id)}
-                  className="font-mono text-[11px] font-semibold text-ice-400 hover:underline"
+                  onClick={() => onOpenSkillMap(rootCauseNode.id)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-400 hover:underline"
                 >
-                  Highlight in DAG →
+                  <GitBranch className="h-3.5 w-3.5" />
+                  View on Skill Map →
                 </button>
               </div>
             )}
-
-            {!latestAttempt.reasoningSound && !latestAttempt.transferPassed && (
-              <div className="space-y-3 rounded-lg border border-ice-400/30 bg-navy-950/90 p-4">
-                <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ice-400">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  REPAIR PROTOCOL · ISOMORPHIC TRANSFER CHECK
-                </div>
-                <p className="text-xs leading-relaxed text-slate-200">
-                  Test your repaired mental model in the Counterexample Lab below, then pass this
-                  novel transfer problem to heal the fractured node in your Knowledge Graph:
-                </p>
-                <p className="text-xs font-semibold text-slate-100">
-                  {activeProbe.transferCheck.prompt}
-                </p>
-
-                <div className="space-y-1.5">
-                  {activeProbe.transferCheck.options.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        setTransferOptionId(opt.id);
-                        setTransferResult('idle');
-                      }}
-                      className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-xs transition ${
-                        transferOptionId === opt.id
-                          ? 'border-ice-400 bg-ice-400/15 text-slate-100'
-                          : 'border-navy-700 bg-navy-900 text-slate-300 hover:border-navy-600'
-                      }`}
-                    >
-                      <span
-                        className={`h-2 w-2 rounded-full ${
-                          transferOptionId === opt.id ? 'bg-ice-400' : 'bg-slate-600'
-                        }`}
-                      />
-                      <span>{opt.text}</span>
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between gap-2">
-                  {transferResult === 'failed' ? (
-                    <span className="text-xs text-rose-400">
-                      Not quite — inspect the Counterexample Lab below and try again.
-                    </span>
-                  ) : (
-                    <span className="text-[11px] text-slate-400">
-                      Passing updates Bayesian P(mastery) → 91% and heals downstream nodes.
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    disabled={!transferOptionId}
-                    onClick={handleVerifyTransfer}
-                    className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
-                  >
-                    Verify Transfer &amp; Heal Node
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {latestAttempt.transferPassed && (
-              <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-200">
-                <strong className="text-emerald-300">Transfer Verified:</strong>{' '}
-                {activeProbe.transferCheck.explanation}
-              </div>
-            )}
           </div>
-        )}
-      </div>
+
+          <CounterexampleSimulators
+            simulatorId={activeProbe.simulatorId}
+            focusPrompt={activeProbe.simulatorFocus}
+            isDark={isDark}
+          />
+
+          {!latestAttempt.reasoningSound && !latestAttempt.transferPassed && (
+            <div
+              className={`rounded-2xl border p-6 ${
+                isDark ? 'border-slate-800 bg-surface' : 'border-slate-200 bg-white'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-400">
+                <Sparkles className="h-4 w-4" />
+                Quick Follow-Up · Prove It&apos;s Fixed
+              </div>
+              <p className="mt-2 text-base font-semibold leading-snug">
+                {activeProbe.transferCheck.prompt}
+              </p>
+
+              <div className="mt-4 space-y-2.5">
+                {activeProbe.transferCheck.options.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setTransferOptionId(opt.id);
+                      setTransferResult('idle');
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl border p-3.5 text-left text-sm transition ${
+                      transferOptionId === opt.id
+                        ? 'border-sky-400 bg-sky-500/15 text-white'
+                        : isDark
+                        ? 'border-slate-800 bg-canvas/70 text-slate-300 hover:border-slate-700'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        transferOptionId === opt.id ? 'bg-sky-400' : 'bg-slate-600'
+                      }`}
+                    />
+                    <span>{opt.text}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+                {transferResult === 'failed' ? (
+                  <span className="text-sm text-rose-400">
+                    Not quite — play with the visual lab above and try again.
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-400">
+                    Passing this heals the skill on your Skill Map.
+                  </span>
+                )}
+                <button
+                  type="button"
+                  disabled={!transferOptionId}
+                  onClick={handleVerifyTransfer}
+                  className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                >
+                  Verify &amp; Fix Skill
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(latestAttempt.reasoningSound || latestAttempt.transferPassed) && nextProbe && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => onSelectProbe(nextProbe.id)}
+                className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500"
+              >
+                Next Question: {nextProbe.title}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };
