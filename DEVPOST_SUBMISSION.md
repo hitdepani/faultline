@@ -4,7 +4,7 @@
 
 **Tracks:** App/Software Development · Understand & Diagnose · Explain & Explore · Support & Empower  
 **GitHub Repository:** https://github.com/hitdepani/faultline  
-**Live Prototype:** *(Add your live Netlify URL from `faultlinelive` once auto-deploy finishes)*
+**Live Prototype:** https://faultlinelive.netlify.app
 
 ---
 

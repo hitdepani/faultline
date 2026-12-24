@@ -30,6 +30,12 @@ import { DiagnosticWorkspace } from './components/DiagnosticWorkspace';
 import { PrerequisiteDAG } from './components/PrerequisiteDAG';
 import { CustomAnalyzer } from './components/CustomAnalyzer';
 import { EvaluationDashboard } from './components/EvaluationDashboard';
+import {
+  DomainSymbol,
+  FaultLineLogoMark,
+  HeroCornerDiagram,
+  WorkflowSymbol,
+} from './components/FaultLineIcons';
 
 type ActiveTab = 'overview' | 'diagnose' | 'map' | 'custom' | 'results';
 
@@ -167,11 +173,9 @@ export function App() {
           <button
             type="button"
             onClick={() => setActiveTab('overview')}
-            className="flex items-center gap-2.5 text-left shrink-0"
+            className="flex items-center gap-2.5 text-left shrink-0 group"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#18181B] text-white flex items-center justify-center font-serif text-lg leading-none">
-              F
-            </span>
+            <FaultLineLogoMark className="w-9 h-9 shadow-sm group-hover:scale-[1.03] transition-transform" />
             <div>
               <span className="font-semibold text-sm tracking-tight text-[#18181B] block leading-none">
                 FaultLine
@@ -247,8 +251,15 @@ export function App() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
         {activeTab === 'overview' && (
           <div className="space-y-16">
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              <div className="lg:col-span-6 space-y-6">
+            <section
+              className="relative grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center rounded-3xl p-1"
+              style={{
+                backgroundImage:
+                  'radial-gradient(#E7E5E4 1px, transparent 1px)',
+                backgroundSize: '24px 24px',
+              }}
+            >
+              <div className="lg:col-span-6 space-y-6 bg-[#FAFAF9]/90 rounded-2xl p-2 sm:p-4">
                 <div className="inline-flex items-center gap-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
                   <Layers className="w-3.5 h-3.5" />
                   ConstructEd 2026 · Understand &amp; Diagnose
@@ -264,7 +275,7 @@ export function App() {
                   shortcuts and leaving hidden prerequisite fractures untouched.
                 </p>
 
-                <p className="text-sm text-stone-700 leading-relaxed max-w-xl bg-white border border-stone-200 rounded-xl p-4">
+                <p className="text-sm text-stone-700 leading-relaxed max-w-xl bg-white border border-stone-200 rounded-xl p-4 shadow-sm">
                   <strong className="text-[#18181B]">What FaultLine does:</strong> It pairs every
                   answer with a reasoning check and confidence calibration, back-propagates flawed
                   justifications to their root prerequisite on a live skill map, and repairs gaps
@@ -292,8 +303,8 @@ export function App() {
               </div>
 
               <div className="lg:col-span-6">
-                <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-100">
+                <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-md space-y-4">
+                  <div className="flex items-start justify-between gap-3 pb-3.5 border-b border-stone-100">
                     <div>
                       <p className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
                         Interactive Example · The Passing-Grade Paradox
@@ -302,10 +313,13 @@ export function App() {
                         Calculus I · Is f(x) = |x − 2| differentiable at x = 2?
                       </p>
                     </div>
+                    <DomainSymbol domainId="calculus" className="w-9 h-9 shrink-0" />
                   </div>
 
-                  <div className="rounded-xl bg-[#FAFAF9] border border-stone-200/80 p-4 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
+                  <HeroCornerDiagram mode={heroMode} />
+
+                  <div className="rounded-xl bg-[#FAFAF9] border border-stone-200/80 p-3.5 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-stone-700">Student Answer:</span>
                       <span className="font-mono font-semibold text-emerald-700">
                         &ldquo;No, not differentiable.&rdquo; (Correct)
@@ -407,28 +421,31 @@ export function App() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                 {[
                   {
-                    step: '01',
+                    step: '01' as const,
                     title: 'Two-Tier Diagnostic Probe',
                     desc: 'Learners submit their final answer, justify why it holds (structured or freeform), and calibrate their confidence—exposing lucky guesses and memorized shortcuts.',
                   },
                   {
-                    step: '02',
+                    step: '02' as const,
                     title: 'Bayesian Root-Cause Tracing',
                     desc: 'When reasoning fails behind a right answer, FaultLine back-propagates fault probability to the exact upstream prerequisite node on the concept DAG.',
                   },
                   {
-                    step: '03',
+                    step: '03' as const,
                     title: 'Counterexample Lab & Transfer',
                     desc: 'Instead of lecturing, students manipulate live visual counterexamples and pass an isomorphic transfer check to genuinely heal the broken concept node.',
                   },
                 ].map((card) => (
                   <div
                     key={card.step}
-                    className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-2.5"
+                    className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-3"
                   >
-                    <span className="font-mono text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">
-                      Step {card.step}
-                    </span>
+                    <div className="flex items-center justify-between">
+                      <WorkflowSymbol step={card.step} className="w-10 h-10" />
+                      <span className="font-mono text-[11px] font-semibold text-stone-400">
+                        STEP {card.step}
+                      </span>
+                    </div>
                     <h3 className="text-base font-semibold text-[#18181B] pt-1">{card.title}</h3>
                     <p className="text-sm text-stone-600 leading-relaxed">{card.desc}</p>
                   </div>
@@ -470,15 +487,22 @@ export function App() {
                       onClick={() => handleSelectDomain(domain.id, true)}
                       className="group text-left bg-white hover:bg-stone-50/80 border border-stone-200 hover:border-[#18181B] rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between gap-4"
                     >
-                      <div className="space-y-2">
+                      <div className="space-y-3">
                         <div className="flex items-center justify-between">
+                          <DomainSymbol domainId={domain.id} className="w-10 h-10" />
+                          <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-[#18181B] group-hover:translate-x-0.5 transition-all" />
+                        </div>
+                        <div>
                           <span className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
                             {domain.probes.length} Probes · {domain.nodes.length} Nodes
                           </span>
-                          <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-[#18181B] group-hover:translate-x-0.5 transition-all" />
+                          <h3 className="text-base font-semibold text-[#18181B] mt-0.5">
+                            {domain.name}
+                          </h3>
+                          <p className="text-xs text-stone-600 leading-relaxed mt-1">
+                            {domain.tagline}
+                          </p>
                         </div>
-                        <h3 className="text-base font-semibold text-[#18181B]">{domain.name}</h3>
-                        <p className="text-xs text-stone-600 leading-relaxed">{domain.tagline}</p>
                       </div>
 
                       <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] font-mono">
@@ -498,12 +522,15 @@ export function App() {
         {activeTab === 'diagnose' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
-              <div>
-                <h2 className="font-serif text-3xl text-[#18181B]">Diagnostic Workspace</h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  Choose a STEM domain and test how FaultLine separates surface accuracy from real
-                  understanding.
-                </p>
+              <div className="flex items-center gap-3.5">
+                <DomainSymbol domainId={activeDomain.id} className="w-11 h-11 shrink-0" />
+                <div>
+                  <h2 className="font-serif text-3xl text-[#18181B]">Diagnostic Workspace</h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Choose a STEM domain and test how FaultLine separates surface accuracy from real
+                    understanding.
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {DOMAIN_LIST.map((d) => (
@@ -542,12 +569,15 @@ export function App() {
         {activeTab === 'map' && (
           <div className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
-              <div>
-                <h2 className="font-serif text-3xl text-[#18181B]">Prerequisite Skill Map</h2>
-                <p className="text-xs text-stone-500 mt-0.5">
-                  Live Bayesian Knowledge Tracing (BKT) graph with prerequisite fault
-                  back-propagation.
-                </p>
+              <div className="flex items-center gap-3.5">
+                <DomainSymbol domainId={activeDomain.id} className="w-11 h-11 shrink-0" />
+                <div>
+                  <h2 className="font-serif text-3xl text-[#18181B]">Prerequisite Skill Map</h2>
+                  <p className="text-xs text-stone-500 mt-0.5">
+                    Live Bayesian Knowledge Tracing (BKT) graph with prerequisite fault
+                    back-propagation.
+                  </p>
+                </div>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {DOMAIN_LIST.map((d) => (
@@ -595,10 +625,13 @@ export function App() {
 
       <footer className="border-t border-stone-200 bg-white mt-12">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
-          <p>
-            <strong className="text-[#18181B]">FaultLine</strong> — Built for ConstructEd 2026
-            (&ldquo;Build beyond the right answer&rdquo;).
-          </p>
+          <div className="flex items-center gap-2.5">
+            <FaultLineLogoMark className="w-6 h-6" />
+            <p>
+              <strong className="text-[#18181B]">FaultLine</strong> — Built for ConstructEd 2026
+              (&ldquo;Build beyond the right answer&rdquo;).
+            </p>
+          </div>
           <p>
             100% client-side deterministic BKT engine · Optional BYOK Gemini 2.0 Flash for live
             freeform audits.
