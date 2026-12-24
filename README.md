@@ -1,39 +1,41 @@
-# FaultLine — Prerequisite Root-Cause & Misconception Diagnostic Engine
+# FaultLine — Cognitive Misconception & Prerequisite Diagnostic Engine
 
-> **ConstructEd 2026 Submission** · *Build beyond the right answer to construct a new educational future.*
+> **ConstructEd 2026 Submission** · *"Build beyond the right answer to construct a new educational future."*
+> **Thematic Tracks:** Understand & Diagnose · Explain & Explore · Support & Empower
 
-FaultLine diagnoses the **Passing-Grade Paradox (Illusion of Competence)** — exposing broken prerequisite mental models hiding behind correct exam answers. Instead of grading only *whether* a student got the right answer, FaultLine evaluates **how** they reasoned, **how calibrated** their confidence is, **which upstream prerequisite fractured**, and **whether they can transfer repaired understanding to a novel context**.
+FaultLine exposes the **Passing-Grade Paradox** (the Illusion of Competence): students routinely earn high exam grades using memorized shortcuts while harboring broken prerequisite foundations.
 
-## Key Capabilities
+Instead of stopping at "correct" or "incorrect," FaultLine evaluates **answer accuracy + reasoning soundness + confidence calibration**, back-propagates flawed explanations to their exact root-cause prerequisite on a live Bayesian skill graph, and heals gaps through interactive counterexample labs and isomorphic transfer checks.
 
-1. **Two-Tier Confidence-Calibrated Diagnostic Probes** (*Understand & Diagnose*)
-   - Evaluates **Surface Answer** (what traditional grading sees), **Mental Model / Freeform Reasoning** (classified via deterministic NLP + optional BYOK Gemini 2.0 Flash), and **Metacognitive Confidence (0–100%)**.
-   - Explicitly separates **Verified Mastery**, **Fragile Mastery (Illusion of Competence)**, **High-Confidence Misconceptions (Hypercorrection Zone)**, and **Calibrated Gaps**.
-2. **Live Bayesian Prerequisite Knowledge Graph (DAG)** (*Understand & Diagnose*)
-   - 4 complete STEM domains (**Calculus & Analysis**, **Computer Science & Algorithms**, **Classical Mechanics**, **Probability & Inference**) spanning **28 interconnected prerequisite nodes** and **12 multi-tier probes**.
-   - Runs **Bayesian Knowledge Tracing (BKT)** with **Prerequisite Fault Back-Propagation** to localize the upstream root-cause concept causing downstream failure.
-3. **Interactive Counterexample Labs** (*Explain & Explore*)
-   - 4 real-time, manipulable simulations (Calculus Secant-to-Tangent Microscope, CS Call-Stack LIFO Frame Visualizer, Deep-Space Inertia & $F=ma$ Simulator, and Natural-Frequency Bayes Lab) that let learners watch their broken mental model fail directly — followed by an **Isomorphic Transfer Check** that heals the node in the DAG.
-4. **Socratic Support & Pedagogical Evaluation Dashboard** (*Support & Empower*)
-   - Zero-penalty 3-level **Socratic Hint Ladder** (Guiding Question → Structural Analogy → Minimal Counterexample).
-   - Live **Illusion of Competence Gap**, **Brier Score**, **Expected Calibration Error (ECE)**, **Calibration Curve**, and **1-click JSON Telemetry Export**.
+---
 
-## Quick Start
+## Key Features
+
+- **5-Step Judge Guided Walkthrough:** Built-in interactive tour guiding reviewers through the educational problem, a live trap question (with 1-click *Simulate Fragile Student* mode), the root-cause skill map, the custom reasoning stress-tester, and psychometric telemetry.
+- **Two-Tier Diagnostic Probes (4 STEM Domains · 12 Probes · 28 Prerequisite Nodes):**
+  - Calculus & Analysis, Computer Science & Algorithms, Classical Mechanics, and Probability & Inference.
+  - Supports both structured reasoning models and freeform student explanations (100% offline deterministic classifier, with optional BYOK Gemini 2.0 Flash upgrade).
+- **Normal Quiz vs. FaultLine Live Toggle:** On every diagnosis, toggle between what a traditional auto-grader displays (`✓ Correct +10 pts`) and what FaultLine uncovers (`⚠ Fragile Mastery — Root Gap Traced`).
+- **Domain-Agnostic Custom Reasoning Stress-Tester (`Analyze Any Problem`):** Paste *any* question, final answer, and explanation (or test built-in AP Biology, Linear Algebra, and Microeconomics presets) to run a Reasoning Integrity Audit and generate tailored Socratic stress-test probes.
+- **Interactive Prerequisite DAG & Bayesian Knowledge Tracing (BKT):** Real-time posterior mastery updates, root-cause back-propagation, downstream fragility cascades, and transfer-verified node healing.
+- **4 Interactive Counterexample Labs:** Secant-slope zoom microscope, recursive call-stack visualizer, frictionless inertia puck lab, and Bayesian base-rate frequency explorer.
+- **Psychometric Dashboard & Study Repair Plan Export:** Tracks Surface Accuracy vs. True Verified Mastery, Illusion of Competence Gap, Brier Score, Expected Calibration Error (ECE), JSON telemetry export, and 1-click **Download Study Repair Plan (`.md`)**.
+
+---
+
+## Local Development & Testing
 
 ```bash
 npm install
-npm test        # Runs 7 automated Bayesian & diagnostic engine assertions
-npm run dev     # Starts local dev server
-npm run build   # Builds production bundle into dist/
+npm test        # Runs 7 diagnostic engine unit assertions
+npm run dev     # Starts local Vite dev server
+npm run build   # Type-checks and builds production bundle into dist/
 ```
 
-## One-Click Deployment (Netlify or Render)
+## Deployment
 
-- **Netlify**: Connect this GitHub repository in Netlify — `netlify.toml` is pre-configured (`npm run build` → `dist`, SPA redirect enabled).
-- **Render**: Create a new Static Site / Blueprint from this repository — `render.yaml` is pre-configured (`npm install && npm run build` → `./dist`, SPA rewrite enabled).
+Pre-configured for zero-config static deployment on **Netlify** (`netlify.toml`, Node 20) and **Render** (`render.yaml`).
 
-## Tech Stack
+## AI Disclosure
 
-- **Frontend**: React 18, TypeScript (strict), Vite, Tailwind CSS, Lucide Icons
-- **Diagnostic Engine**: Deterministic Bayesian Knowledge Tracing (BKT), Noisy-OR prerequisite back-propagation, Brier & ECE calibration evaluator, plus optional BYOK Gemini 2.0 Flash live reasoning analysis.
-- **Design System**: Precision Deep Midnight Navy (`#060B16` / `#0A1122` / `#38BDF8`) with `Plus Jakarta Sans` + `JetBrains Mono` typography and full Dark/Light mode support.
+AI coding and ideation assistants were used during prototyping, UI architecture refinement, and test scaffolding. All core diagnostic logic (Bayesian Knowledge Tracing, prerequisite back-propagation, Brier/ECE calibration, and reasoning heuristic classification) is implemented deterministically in TypeScript and verified with automated unit tests.

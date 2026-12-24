@@ -1,406 +1,491 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  Activity,
+  AlertTriangle,
   ArrowRight,
-  BarChart3,
-  Binary,
-  Calculator,
-  Compass,
-  Dices,
+  BookOpen,
+  CheckCircle2,
+  FlaskConical,
   GitBranch,
   KeyRound,
-  Moon,
-  Orbit,
-  RotateCcw,
+  Layers,
   Sparkles,
-  Sun,
   X,
 } from 'lucide-react';
-import { DOMAIN_LIST, DOMAINS } from './data/domains';
-import { DomainId, NodeBeliefState, ProbeAttempt } from './types/faultline';
+import { DOMAINS } from './data/domains';
+import {
+  DomainBlueprint,
+  DomainId,
+  NodeBeliefState,
+  ProbeAttempt,
+} from './types/faultline';
 import {
   applyTransferRepair,
   computeEvaluationMetrics,
   createInitialBeliefMap,
   propagateBeliefUpdate,
 } from './engine/diagnosticEngine';
-import { PrerequisiteDAG } from './components/PrerequisiteDAG';
+import { JudgeGuideBar } from './components/JudgeGuideBar';
 import { DiagnosticWorkspace } from './components/DiagnosticWorkspace';
+import { PrerequisiteDAG } from './components/PrerequisiteDAG';
+import { CustomAnalyzer } from './components/CustomAnalyzer';
 import { EvaluationDashboard } from './components/EvaluationDashboard';
 
-function buildInitialAllBeliefs(): Record<DomainId, Record<string, NodeBeliefState>> {
-  return {
+type ActiveTab = 'overview' | 'diagnose' | 'map' | 'custom' | 'results';
+
+const DOMAIN_LIST: DomainBlueprint[] = [
+  DOMAINS.calculus,
+  DOMAINS.cs,
+  DOMAINS.physics,
+  DOMAINS.probability,
+];
+
+export function App() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [heroMode, setHeroMode] = useState<'faultline' | 'traditional'>('faultline');
+
+  const [activeDomainId, setActiveDomainId] = useState<DomainId>('calculus');
+  const [activeProbeId, setActiveProbeId] = useState<string>(DOMAINS.calculus.probes[0].id);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(
+    DOMAINS.calculus.nodes[0].id
+  );
+
+  const [beliefsByDomain, setBeliefsByDomain] = useState<
+    Record<DomainId, Record<string, NodeBeliefState>>
+  >(() => ({
     calculus: createInitialBeliefMap(DOMAINS.calculus),
     cs: createInitialBeliefMap(DOMAINS.cs),
     physics: createInitialBeliefMap(DOMAINS.physics),
     probability: createInitialBeliefMap(DOMAINS.probability),
-  };
-}
+  }));
 
-const DOMAIN_ICONS: Record<DomainId, React.ReactNode> = {
-  calculus: <Calculator className="h-5 w-5 text-sky-400" />,
-  cs: <Binary className="h-5 w-5 text-sky-400" />,
-  physics: <Orbit className="h-5 w-5 text-sky-400" />,
-  probability: <Dices className="h-5 w-5 text-sky-400" />,
-};
-
-export const App: React.FC = () => {
-  const [isDark, setIsDark] = useState<boolean>(true);
-  const [activeTab, setActiveTab] = useState<'diagnose' | 'map' | 'insights'>('diagnose');
-  const [selectedDomainId, setSelectedDomainId] = useState<DomainId | null>(null);
-  const [mapDomainId, setMapDomainId] = useState<DomainId>('calculus');
-  const [activeProbeId, setActiveProbeId] = useState<string>(DOMAINS.calculus.probes[0].id);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-
-  const [beliefsByDomain, setBeliefsByDomain] =
-    useState<Record<DomainId, Record<string, NodeBeliefState>>>(buildInitialAllBeliefs);
   const [attempts, setAttempts] = useState<ProbeAttempt[]>([]);
+  const [completedJudgeSteps, setCompletedJudgeSteps] = useState<string[]>(['problem']);
 
   const [geminiApiKey, setGeminiApiKey] = useState<string>('');
   const [showKeyModal, setShowKeyModal] = useState<boolean>(false);
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark);
-  }, [isDark]);
+  const activeDomain = useMemo(() => DOMAINS[activeDomainId], [activeDomainId]);
 
-  const activeDomain = selectedDomainId ? DOMAINS[selectedDomainId] : DOMAINS.calculus;
-  const activeProbe =
-    activeDomain.probes.find((p) => p.id === activeProbeId) || activeDomain.probes[0];
+  const activeProbe = useMemo(
+    () =>
+      activeDomain.probes.find((p) => p.id === activeProbeId) ||
+      activeDomain.probes[0],
+    [activeDomain, activeProbeId]
+  );
 
-  const handleStartDomain = (domainId: DomainId) => {
-    setSelectedDomainId(domainId);
-    setMapDomainId(domainId);
-    setActiveProbeId(DOMAINS[domainId].probes[0].id);
-    setSelectedNodeId(DOMAINS[domainId].probes[0].targetNodeId);
-    setActiveTab('diagnose');
+  const allBeliefsFlat = useMemo(() => {
+    const merged: Record<string, NodeBeliefState> = {};
+    for (const d of DOMAIN_LIST) {
+      Object.assign(merged, beliefsByDomain[d.id]);
+    }
+    return merged;
+  }, [beliefsByDomain]);
+
+  const metrics = useMemo(
+    () => computeEvaluationMetrics(attempts, allBeliefsFlat),
+    [attempts, allBeliefsFlat]
+  );
+
+  const markStepComplete = (stepId: string) => {
+    setCompletedJudgeSteps((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
   };
 
-  const handleCompleteProbe = (attempt: ProbeAttempt) => {
+  const handleSelectDomain = (domainId: DomainId, openDiagnose = false) => {
+    const found = DOMAINS[domainId];
+    if (!found) return;
+    setActiveDomainId(domainId);
+    setActiveProbeId(found.probes[0].id);
+    setSelectedNodeId(found.nodes[0].id);
+    if (openDiagnose) {
+      setActiveTab('diagnose');
+    }
+  };
+
+  const handleAttemptRecorded = (attempt: ProbeAttempt) => {
     setAttempts((prev) => [...prev, attempt]);
-    setBeliefsByDomain((prev) => ({
-      ...prev,
-      [attempt.domainId]: propagateBeliefUpdate(
-        DOMAINS[attempt.domainId],
-        prev[attempt.domainId],
-        attempt
-      ),
-    }));
+    setBeliefsByDomain((prev) => {
+      const domain = DOMAINS[attempt.domainId];
+      if (!domain) return prev;
+      return {
+        ...prev,
+        [attempt.domainId]: propagateBeliefUpdate(domain, prev[attempt.domainId], attempt),
+      };
+    });
+    markStepComplete('probe');
   };
 
-  const handlePassTransfer = (
-    probeId: string,
+  const handleTransferPassed = (
+    attemptId: string,
     targetNodeId: string,
     rootCauseNodeId?: string
   ) => {
-    const domainId = selectedDomainId || 'calculus';
     setAttempts((prev) =>
-      prev.map((a) => (a.probeId === probeId ? { ...a, transferPassed: true } : a))
+      prev.map((a) => (a.id === attemptId ? { ...a, transferPassed: true } : a))
     );
     setBeliefsByDomain((prev) => ({
       ...prev,
-      [domainId]: applyTransferRepair(
-        DOMAINS[domainId],
-        prev[domainId],
+      [activeDomain.id]: applyTransferRepair(
+        activeDomain,
+        prev[activeDomain.id],
         targetNodeId,
         rootCauseNodeId
       ),
     }));
   };
 
-  const handleLoadJudgeDemo = () => {
-    let nextBeliefs = buildInitialAllBeliefs();
-    const demoAttempts: ProbeAttempt[] = [
-      {
-        id: 'demo-calc-1',
-        timestamp: new Date(Date.now() - 180000).toISOString(),
-        domainId: 'calculus',
-        probeId: 'calc-p1',
-        targetNodeId: 'calc-diff',
-        surfaceCorrect: true,
-        reasoningSound: false,
-        confidence: 90,
-        selectedOptionId: 'b',
-        selectedReasoningId: 'r-abs-rule',
-        outcome: 'fragile_mastery',
-        misconceptionCode: 'M-CALC-02',
-        misconceptionName: 'Overgeneralized Surface Rule',
-        rootCauseNodeId: 'calc-secant',
-        hintsUsed: 0,
-        brierScore: 0.81,
-        analysisSource: 'deterministic_bkt',
-      },
-      {
-        id: 'demo-cs-1',
-        timestamp: new Date(Date.now() - 120000).toISOString(),
-        domainId: 'cs',
-        probeId: 'cs-p1',
-        targetNodeId: 'cs-rec',
-        surfaceCorrect: true,
-        reasoningSound: false,
-        confidence: 85,
-        selectedOptionId: 'b',
-        selectedReasoningId: 'r-loop-reverse',
-        outcome: 'fragile_mastery',
-        misconceptionCode: 'M-CS-01',
-        misconceptionName: 'Loop-Replacement Heuristic',
-        rootCauseNodeId: 'cs-stack',
-        hintsUsed: 1,
-        brierScore: 0.7225,
-        analysisSource: 'deterministic_bkt',
-      },
-      {
-        id: 'demo-prob-1',
-        timestamp: new Date(Date.now() - 60000).toISOString(),
-        domainId: 'probability',
-        probeId: 'prob-p1',
-        targetNodeId: 'prob-bayes',
-        surfaceCorrect: true,
-        reasoningSound: true,
-        confidence: 85,
-        selectedOptionId: 'b',
-        selectedReasoningId: 'r-sound',
-        outcome: 'true_mastery',
-        hintsUsed: 0,
-        brierScore: 0.0225,
-        analysisSource: 'deterministic_bkt',
-      },
-    ];
-
-    for (const a of demoAttempts) {
-      nextBeliefs = {
-        ...nextBeliefs,
-        [a.domainId]: propagateBeliefUpdate(DOMAINS[a.domainId], nextBeliefs[a.domainId], a),
-      };
+  const handleJudgeStepSelect = (stepId: string) => {
+    markStepComplete(stepId);
+    if (stepId === 'problem') {
+      setActiveTab('overview');
+    } else if (stepId === 'probe') {
+      handleSelectDomain('calculus', true);
+    } else if (stepId === 'map') {
+      setActiveTab('map');
+    } else if (stepId === 'custom') {
+      setActiveTab('custom');
+    } else if (stepId === 'results') {
+      setActiveTab('results');
     }
-
-    setBeliefsByDomain(nextBeliefs);
-    setAttempts(demoAttempts);
-    setSelectedDomainId('calculus');
-    setMapDomainId('calculus');
-    setActiveProbeId('calc-p1');
-    setSelectedNodeId('calc-secant');
-    setActiveTab('insights');
   };
 
-  const handleResetAll = () => {
-    setBeliefsByDomain(buildInitialAllBeliefs());
-    setAttempts([]);
-    setSelectedDomainId(null);
-    setActiveTab('diagnose');
-  };
-
-  const flattenedBeliefs = useMemo(() => {
-    const merged: Record<string, NodeBeliefState> = {};
-    for (const d of DOMAIN_LIST) Object.assign(merged, beliefsByDomain[d.id]);
-    return merged;
-  }, [beliefsByDomain]);
-
-  const metrics = useMemo(
-    () => computeEvaluationMetrics(attempts, flattenedBeliefs),
-    [attempts, flattenedBeliefs]
-  );
-
-  const handleExportReport = () => {
-    const blob = new Blob(
-      [JSON.stringify({ platform: 'FaultLine', exportedAt: new Date().toISOString(), metrics, attempts }, null, 2)],
-      { type: 'application/json' }
-    );
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `faultline-report-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const activeJudgeStepId =
+    activeTab === 'overview'
+      ? 'problem'
+      : activeTab === 'diagnose'
+      ? 'probe'
+      : activeTab === 'map'
+      ? 'map'
+      : activeTab === 'custom'
+      ? 'custom'
+      : 'results';
 
   return (
-    <div
-      className={`min-h-screen transition-colors ${
-        isDark ? 'bg-canvas text-slate-100' : 'bg-slate-50 text-slate-900'
-      }`}
-    >
-      <header
-        className={`sticky top-0 z-30 border-b backdrop-blur-md ${
-          isDark ? 'border-slate-800/80 bg-canvas/90' : 'border-slate-200 bg-white/90'
-        }`}
-      >
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <div className="min-h-screen bg-[#FAFAF9] text-[#18181B] flex flex-col">
+      <header className="sticky top-0 z-30 bg-[#FAFAF9]/95 backdrop-blur border-b border-stone-200/90">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <button
-            onClick={() => {
-              setSelectedDomainId(null);
-              setActiveTab('diagnose');
-            }}
-            className="flex items-center gap-2.5 text-left"
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className="flex items-center gap-2.5 text-left shrink-0"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-500/15 ring-1 ring-sky-400/30">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none">
-                <path d="M4 17L10 11L13.5 14.5L20 7" stroke="#38BDF8" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="10" cy="11" r="2.2" fill="#F43F5E" />
-                <circle cx="20" cy="7" r="2.2" fill="#10B981" />
-              </svg>
+            <span className="w-8 h-8 rounded-lg bg-[#18181B] text-white flex items-center justify-center font-serif text-lg leading-none">
+              F
+            </span>
+            <div>
+              <span className="font-semibold text-sm tracking-tight text-[#18181B] block leading-none">
+                FaultLine
+              </span>
+              <span className="text-[11px] text-stone-500 block mt-0.5">
+                Cognitive Misconception Engine
+              </span>
             </div>
-            <span className="text-lg font-bold tracking-tight">FaultLine</span>
           </button>
 
-          <nav
-            className={`flex items-center rounded-xl border p-1 text-xs font-semibold ${
-              isDark ? 'border-slate-800 bg-surface' : 'border-slate-200 bg-slate-100'
-            }`}
-          >
+          <nav className="flex items-center gap-1 overflow-x-auto">
             {[
-              { id: 'diagnose', label: 'Diagnose', icon: <Compass className="h-3.5 w-3.5" /> },
-              { id: 'map', label: 'Skill Map', icon: <GitBranch className="h-3.5 w-3.5" /> },
-              { id: 'insights', label: 'Insights', icon: <BarChart3 className="h-3.5 w-3.5" /> },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as 'diagnose' | 'map' | 'insights')}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 transition ${
-                  activeTab === tab.id
-                    ? isDark
-                      ? 'bg-slate-800 text-sky-400'
-                      : 'bg-white text-blue-600 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {tab.icon}
-                <span>{tab.label}</span>
-              </button>
-            ))}
+              { id: 'overview', label: 'Overview', icon: BookOpen },
+              { id: 'diagnose', label: 'Diagnose', icon: Sparkles },
+              { id: 'map', label: 'Skill Map', icon: GitBranch },
+              { id: 'custom', label: 'Analyze Any Problem', icon: FlaskConical },
+              { id: 'results', label: 'Results', icon: Activity },
+            ].map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(item.id as ActiveTab);
+                    if (item.id === 'map') markStepComplete('map');
+                    if (item.id === 'results') markStepComplete('results');
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors shrink-0 ${
+                    isActive
+                      ? 'bg-[#18181B] text-white'
+                      : 'text-stone-600 hover:text-[#18181B] hover:bg-stone-200/60'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                  {item.id === 'results' && attempts.length > 0 && (
+                    <span
+                      className={`ml-0.5 font-mono text-[10px] px-1.5 rounded-full ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-stone-200 text-stone-700'
+                      }`}
+                    >
+                      {attempts.length}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </nav>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleLoadJudgeDemo}
-              className="hidden items-center gap-1.5 rounded-lg bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-sky-400 ring-1 ring-sky-400/30 transition hover:bg-sky-500/25 sm:inline-flex"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Try Demo
-            </button>
-            <button
-              onClick={() => setShowKeyModal(true)}
-              className={`rounded-lg border p-2 transition ${
-                geminiApiKey.trim().length > 10
-                  ? 'border-emerald-500/40 text-emerald-400'
-                  : isDark
-                  ? 'border-slate-800 bg-surface text-slate-400 hover:text-white'
-                  : 'border-slate-200 bg-white text-slate-500 hover:text-slate-900'
-              }`}
-              title="Optional Gemini API Key"
-            >
-              <KeyRound className="h-4 w-4" />
-            </button>
-            <button
-              onClick={handleResetAll}
-              className={`rounded-lg border p-2 transition ${
-                isDark
-                  ? 'border-slate-800 bg-surface text-slate-400 hover:text-white'
-                  : 'border-slate-200 bg-white text-slate-500 hover:text-slate-900'
-              }`}
-              title="Reset progress"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => setIsDark((d) => !d)}
-              className={`rounded-lg border p-2 transition ${
-                isDark
-                  ? 'border-slate-800 bg-surface text-slate-400 hover:text-white'
-                  : 'border-slate-200 bg-white text-slate-500 hover:text-slate-900'
-              }`}
-              title="Toggle theme"
-            >
-              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowKeyModal(true)}
+            className={`hidden md:inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors shrink-0 ${
+              geminiApiKey.trim()
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-white border-stone-200 text-stone-600 hover:border-stone-400 hover:text-[#18181B]'
+            }`}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            {geminiApiKey.trim() ? 'Gemini Live On' : 'Optional AI Key'}
+          </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        {activeTab === 'diagnose' && !selectedDomainId && (
-          <div className="mx-auto max-w-4xl space-y-12">
-            <section className="text-center">
-              <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/25 bg-sky-500/10 px-3.5 py-1 text-xs font-medium text-sky-400">
-                ConstructEd 2026 · Built beyond the right answer
-              </div>
-              <h1 className="mx-auto mt-5 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-5xl sm:leading-tight">
-                You got the right answer. Do you actually know why?
-              </h1>
-              <p
-                className={`mx-auto mt-4 max-w-xl text-base leading-relaxed ${
-                  isDark ? 'text-slate-400' : 'text-slate-600'
-                }`}
-              >
-                Exams reward memorized shortcuts. FaultLine tests your reasoning, pinpoints the
-                exact prerequisite gap underneath, and lets you fix it in an interactive visual lab.
-              </p>
+      <JudgeGuideBar
+        activeStepId={activeJudgeStepId}
+        completedStepIds={completedJudgeSteps}
+        onSelectStep={handleJudgeStepSelect}
+      />
 
-              <div className="mx-auto mt-8 grid max-w-2xl grid-cols-1 gap-3 text-left sm:grid-cols-3">
-                {[
-                  { num: '01', title: 'Answer & Explain', desc: 'Pick an answer and why you believe it.' },
-                  { num: '02', title: 'Find the Blind Spot', desc: 'Trace shaky shortcuts back to root skills.' },
-                  { num: '03', title: 'Fix It Visually', desc: 'Play with a live lab until it clicks.' },
-                ].map((s) => (
-                  <div
-                    key={s.num}
-                    className={`rounded-xl border p-4 ${
-                      isDark ? 'border-slate-800 bg-surface/70' : 'border-slate-200 bg-white'
-                    }`}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
+        {activeTab === 'overview' && (
+          <div className="space-y-16">
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <div className="lg:col-span-6 space-y-6">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full">
+                  <Layers className="w-3.5 h-3.5" />
+                  ConstructEd 2026 · Understand &amp; Diagnose
+                </div>
+
+                <h1 className="font-serif text-4xl sm:text-5xl lg:text-[56px] text-[#18181B] leading-[1.06] tracking-tight">
+                  Right answers hide broken understanding.
+                </h1>
+
+                <p className="text-base text-stone-600 leading-relaxed max-w-xl">
+                  High school GPAs keep rising while college STEM readiness keeps falling. Standard
+                  quizzes only check if a student picked the right option—rewarding memorized
+                  shortcuts and leaving hidden prerequisite fractures untouched.
+                </p>
+
+                <p className="text-sm text-stone-700 leading-relaxed max-w-xl bg-white border border-stone-200 rounded-xl p-4">
+                  <strong className="text-[#18181B]">What FaultLine does:</strong> It pairs every
+                  answer with a reasoning check and confidence calibration, back-propagates flawed
+                  justifications to their root prerequisite on a live skill map, and repairs gaps
+                  with interactive counterexamples.
+                </p>
+
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleJudgeStepSelect('probe')}
+                    className="inline-flex items-center gap-2 bg-[#18181B] hover:bg-stone-800 text-white text-sm font-medium px-5 py-3 rounded-xl transition-colors shadow-sm"
                   >
-                    <div className="font-mono text-xs font-bold text-sky-400">{s.num}</div>
-                    <div className="mt-1 text-sm font-semibold">{s.title}</div>
-                    <div className="mt-0.5 text-xs text-slate-400">{s.desc}</div>
+                    Try a Live Trap Question
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleJudgeStepSelect('custom')}
+                    className="inline-flex items-center gap-2 bg-white hover:bg-stone-50 text-[#18181B] border border-stone-300 text-sm font-medium px-5 py-3 rounded-xl transition-colors"
+                  >
+                    <FlaskConical className="w-4 h-4 text-teal-700" />
+                    Stress-Test Your Own Question
+                  </button>
+                </div>
+              </div>
+
+              <div className="lg:col-span-6">
+                <div className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-100">
+                    <div>
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
+                        Interactive Example · The Passing-Grade Paradox
+                      </p>
+                      <p className="text-sm font-semibold text-[#18181B] mt-0.5">
+                        Calculus I · Is f(x) = |x − 2| differentiable at x = 2?
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#FAFAF9] border border-stone-200/80 p-4 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-stone-700">Student Answer:</span>
+                      <span className="font-mono font-semibold text-emerald-700">
+                        &ldquo;No, not differentiable.&rdquo; (Correct)
+                      </span>
+                    </div>
+                    <div className="text-stone-600 leading-relaxed">
+                      <span className="font-semibold text-stone-700">Student&apos;s Why: </span>
+                      &ldquo;Because absolute value graphs have a hole at x = 2, so the function is
+                      discontinuous there.&rdquo;
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 bg-stone-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setHeroMode('traditional')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+                        heroMode === 'traditional'
+                          ? 'bg-white text-[#18181B] shadow-sm'
+                          : 'text-stone-500 hover:text-stone-900'
+                      }`}
+                    >
+                      Traditional LMS Quiz
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeroMode('faultline')}
+                      className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+                        heroMode === 'faultline'
+                          ? 'bg-[#18181B] text-white shadow-sm'
+                          : 'text-stone-500 hover:text-stone-900'
+                      }`}
+                    >
+                      FaultLine Diagnosis
+                    </button>
+                  </div>
+
+                  {heroMode === 'traditional' ? (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
+                          <CheckCircle2 className="w-4 h-4" />
+                          Marked 100% Correct
+                        </span>
+                        <span className="font-mono text-xs font-semibold text-emerald-900">
+                          GPA: 4.0 (A)
+                        </span>
+                      </div>
+                      <p className="text-xs text-emerald-950/80 leading-relaxed">
+                        The quiz checks only the final choice (&ldquo;No&rdquo;), awards full points,
+                        and advances the student—completely missing that they confuse continuity with
+                        differentiability.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+                          <AlertTriangle className="w-4 h-4" />
+                          Fragile Mastery Detected
+                        </span>
+                        <span className="font-mono text-[11px] font-semibold bg-white border border-amber-200 text-amber-900 px-2 py-0.5 rounded">
+                          M-CALC-02
+                        </span>
+                      </div>
+                      <p className="text-xs text-amber-950 leading-relaxed">
+                        <strong>Root Prerequisite Fractured:</strong>{' '}
+                        <em>Secant Slopes &amp; Limit Definition</em>. The function IS continuous at
+                        x = 2; the derivative fails because left slope (−1) ≠ right slope (+1).
+                      </p>
+                      <div className="flex items-center justify-between pt-2 border-t border-amber-200/70 text-[11px] font-medium text-amber-900">
+                        <span>Action: Opens Interactive Secant Zoom Lab</span>
+                        <button
+                          type="button"
+                          onClick={() => handleJudgeStepSelect('probe')}
+                          className="underline font-semibold hover:text-amber-950"
+                        >
+                          Try this exact probe →
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <section className="border-t border-stone-200 pt-12">
+              <div className="flex items-end justify-between mb-6">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-wider text-teal-700">
+                    How FaultLine Works
+                  </p>
+                  <h2 className="font-serif text-3xl text-[#18181B] mt-1">
+                    Three steps from surface accuracy to real mastery.
+                  </h2>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+                {[
+                  {
+                    step: '01',
+                    title: 'Two-Tier Diagnostic Probe',
+                    desc: 'Learners submit their final answer, justify why it holds (structured or freeform), and calibrate their confidence—exposing lucky guesses and memorized shortcuts.',
+                  },
+                  {
+                    step: '02',
+                    title: 'Bayesian Root-Cause Tracing',
+                    desc: 'When reasoning fails behind a right answer, FaultLine back-propagates fault probability to the exact upstream prerequisite node on the concept DAG.',
+                  },
+                  {
+                    step: '03',
+                    title: 'Counterexample Lab & Transfer',
+                    desc: 'Instead of lecturing, students manipulate live visual counterexamples and pass an isomorphic transfer check to genuinely heal the broken concept node.',
+                  },
+                ].map((card) => (
+                  <div
+                    key={card.step}
+                    className="bg-white border border-stone-200 rounded-2xl p-6 shadow-sm space-y-2.5"
+                  >
+                    <span className="font-mono text-xs font-semibold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-0.5 rounded-full">
+                      Step {card.step}
+                    </span>
+                    <h3 className="text-base font-semibold text-[#18181B] pt-1">{card.title}</h3>
+                    <p className="text-sm text-stone-600 leading-relaxed">{card.desc}</p>
                   </div>
                 ))}
               </div>
             </section>
 
-            <section>
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-400">
-                  Choose a subject to start
-                </h2>
+            <section className="border-t border-stone-200 pt-12">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-6">
+                <div>
+                  <p className="text-xs font-mono uppercase tracking-wider text-teal-700">
+                    4 Built-In STEM Domains · 28 Prerequisite Nodes · 12 Probes
+                  </p>
+                  <h2 className="font-serif text-3xl text-[#18181B] mt-1">
+                    Pick a subject to diagnose.
+                  </h2>
+                </div>
                 <button
-                  onClick={handleLoadJudgeDemo}
-                  className="text-xs font-semibold text-sky-400 hover:underline sm:hidden"
+                  type="button"
+                  onClick={() => handleJudgeStepSelect('custom')}
+                  className="text-xs font-medium text-teal-800 hover:text-teal-950 underline"
                 >
-                  Or load instant demo →
+                  Or test any custom subject →
                 </button>
               </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {DOMAIN_LIST.map((d) => {
-                  const doneCount = attempts.filter((a) => a.domainId === d.id).length;
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {DOMAIN_LIST.map((domain) => {
+                  const domBeliefs = Object.values(beliefsByDomain[domain.id]);
+                  const masteredCount = domBeliefs.filter((b) => b.status === 'mastered').length;
+                  const fracturedCount = domBeliefs.filter(
+                    (b) => b.status === 'fractured' || b.status === 'fragile'
+                  ).length;
+
                   return (
                     <button
-                      key={d.id}
-                      onClick={() => handleStartDomain(d.id)}
-                      className={`group flex flex-col justify-between rounded-2xl border p-6 text-left transition ${
-                        isDark
-                          ? 'border-slate-800 bg-surface hover:border-sky-400/50 hover:bg-surfaceHover'
-                          : 'border-slate-200 bg-white hover:border-blue-400 hover:shadow-md'
-                      }`}
+                      key={domain.id}
+                      type="button"
+                      onClick={() => handleSelectDomain(domain.id, true)}
+                      className="group text-left bg-white hover:bg-stone-50/80 border border-stone-200 hover:border-[#18181B] rounded-2xl p-5 shadow-sm transition-all flex flex-col justify-between gap-4"
                     >
-                      <div>
+                      <div className="space-y-2">
                         <div className="flex items-center justify-between">
-                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10 ring-1 ring-sky-400/20">
-                            {DOMAIN_ICONS[d.id]}
-                          </div>
-                          <span className="font-mono text-xs text-slate-400">
-                            {doneCount}/{d.probes.length} checked
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-stone-400">
+                            {domain.probes.length} Probes · {domain.nodes.length} Nodes
                           </span>
+                          <ArrowRight className="w-4 h-4 text-stone-400 group-hover:text-[#18181B] group-hover:translate-x-0.5 transition-all" />
                         </div>
-                        <h3 className="mt-4 text-lg font-bold tracking-tight">{d.name}</h3>
-                        <p
-                          className={`mt-1.5 text-sm leading-relaxed ${
-                            isDark ? 'text-slate-400' : 'text-slate-600'
-                          }`}
-                        >
-                          {d.tagline}
-                        </p>
+                        <h3 className="text-base font-semibold text-[#18181B]">{domain.name}</h3>
+                        <p className="text-xs text-stone-600 leading-relaxed">{domain.tagline}</p>
                       </div>
 
-                      <div className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-sky-400">
-                        Start Diagnostic
-                        <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                      <div className="pt-3 border-t border-stone-100 flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-emerald-700">{masteredCount} mastered</span>
+                        <span className={fracturedCount > 0 ? 'text-amber-700' : 'text-stone-400'}>
+                          {fracturedCount} flagged
+                        </span>
                       </div>
                     </button>
                   );
@@ -410,102 +495,165 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'diagnose' && selectedDomainId && (
-          <DiagnosticWorkspace
-            domain={activeDomain}
-            activeProbe={activeProbe}
-            onBackToSubjects={() => setSelectedDomainId(null)}
-            onSelectProbe={(id) => setActiveProbeId(id)}
-            onCompleteProbe={handleCompleteProbe}
-            onPassTransfer={handlePassTransfer}
-            onOpenSkillMap={(nodeId) => {
-              setMapDomainId(selectedDomainId);
-              setSelectedNodeId(nodeId);
-              setActiveTab('map');
-            }}
-            completedAttempts={attempts}
-            geminiApiKey={geminiApiKey}
-            isDark={isDark}
-          />
-        )}
-
-        {activeTab === 'map' && (
-          <div className="mx-auto max-w-5xl space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              {DOMAIN_LIST.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => {
-                    setMapDomainId(d.id);
-                    setSelectedNodeId(d.nodes[0].id);
-                  }}
-                  className={`rounded-xl border px-4 py-2 text-xs font-semibold transition ${
-                    mapDomainId === d.id
-                      ? 'border-sky-400 bg-sky-500/15 text-sky-400'
-                      : isDark
-                      ? 'border-slate-800 bg-surface text-slate-400 hover:text-slate-200'
-                      : 'border-slate-200 bg-white text-slate-600'
-                  }`}
-                >
-                  {d.shortName}
-                </button>
-              ))}
+        {activeTab === 'diagnose' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
+              <div>
+                <h2 className="font-serif text-3xl text-[#18181B]">Diagnostic Workspace</h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Choose a STEM domain and test how FaultLine separates surface accuracy from real
+                  understanding.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DOMAIN_LIST.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => handleSelectDomain(d.id, false)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      activeDomain.id === d.id
+                        ? 'bg-teal-50 text-teal-900 border-teal-300'
+                        : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
+                    }`}
+                  >
+                    {d.shortName}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <PrerequisiteDAG
-              domain={DOMAINS[mapDomainId]}
-              beliefs={beliefsByDomain[mapDomainId]}
-              selectedNodeId={selectedNodeId}
-              onSelectNode={setSelectedNodeId}
-              isDark={isDark}
+            <DiagnosticWorkspace
+              domain={activeDomain}
+              activeProbe={activeProbe}
+              onSelectProbe={(pid) => setActiveProbeId(pid)}
+              onAttemptRecorded={handleAttemptRecorded}
+              onTransferPassed={handleTransferPassed}
+              onViewSkillMap={(focusNodeId) => {
+                if (focusNodeId) setSelectedNodeId(focusNodeId);
+                markStepComplete('map');
+                setActiveTab('map');
+              }}
+              geminiApiKey={geminiApiKey}
             />
           </div>
         )}
 
-        {activeTab === 'insights' && (
+        {activeTab === 'map' && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-stone-200 pb-5">
+              <div>
+                <h2 className="font-serif text-3xl text-[#18181B]">Prerequisite Skill Map</h2>
+                <p className="text-xs text-stone-500 mt-0.5">
+                  Live Bayesian Knowledge Tracing (BKT) graph with prerequisite fault
+                  back-propagation.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DOMAIN_LIST.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => handleSelectDomain(d.id, false)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                      activeDomain.id === d.id
+                        ? 'bg-[#18181B] text-white border-[#18181B]'
+                        : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400'
+                    }`}
+                  >
+                    {d.shortName}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <PrerequisiteDAG
+              domain={activeDomain}
+              beliefs={beliefsByDomain[activeDomain.id]}
+              selectedNodeId={selectedNodeId}
+              activeTargetNodeId={activeProbe.targetNodeId}
+              onSelectNode={(nid) => setSelectedNodeId(nid)}
+            />
+          </div>
+        )}
+
+        {activeTab === 'custom' && (
+          <CustomAnalyzer
+            geminiApiKey={geminiApiKey}
+            onCompleteStep={() => markStepComplete('custom')}
+          />
+        )}
+
+        {activeTab === 'results' && (
           <EvaluationDashboard
             metrics={metrics}
             attempts={attempts}
-            onExportReport={handleExportReport}
-            isDark={isDark}
+            domains={DOMAIN_LIST}
           />
         )}
       </main>
 
+      <footer className="border-t border-stone-200 bg-white mt-12">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-stone-500">
+          <p>
+            <strong className="text-[#18181B]">FaultLine</strong> — Built for ConstructEd 2026
+            (&ldquo;Build beyond the right answer&rdquo;).
+          </p>
+          <p>
+            100% client-side deterministic BKT engine · Optional BYOK Gemini 2.0 Flash for live
+            freeform audits.
+          </p>
+        </div>
+      </footer>
+
       {showKeyModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-surface p-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-semibold text-white">Optional Gemini API Key</h3>
-              <button onClick={() => setShowKeyModal(false)} className="text-slate-400 hover:text-white">
-                <X className="h-4 w-4" />
+        <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white border border-stone-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold text-[#18181B]">
+                  Optional Live Gemini API Key
+                </h3>
+                <p className="text-xs text-stone-500 mt-1 leading-relaxed">
+                  FaultLine works 100% offline with its deterministic cognitive classifier. Add a
+                  Google AI Studio key only if you want live Gemini 2.0 Flash feedback on freeform
+                  text. Stored in memory only.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowKeyModal(false)}
+                className="text-stone-400 hover:text-stone-800 p-1"
+                aria-label="Close modal"
+              >
+                <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-slate-400">
-              FaultLine works completely offline using our built-in diagnostic engine. Optionally
-              add a Gemini API key to evaluate typed freeform explanations live.
-            </p>
+
             <input
               type="password"
               value={geminiApiKey}
               onChange={(e) => setGeminiApiKey(e.target.value)}
-              placeholder="AIzaSy..."
-              className="mt-4 w-full rounded-xl border border-slate-800 bg-canvas px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-sky-400"
+              placeholder="AIza..."
+              className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3.5 py-2.5 text-sm font-mono text-[#18181B] focus:bg-white focus:outline-none focus:border-teal-600"
             />
-            <div className="mt-4 flex justify-end gap-2">
+
+            <div className="flex items-center justify-end gap-2 pt-1">
               {geminiApiKey && (
                 <button
+                  type="button"
                   onClick={() => setGeminiApiKey('')}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+                  className="text-xs font-medium text-rose-700 hover:text-rose-900 px-3 py-2"
                 >
-                  Clear
+                  Clear key
                 </button>
               )}
               <button
+                type="button"
                 onClick={() => setShowKeyModal(false)}
-                className="rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-500"
+                className="bg-[#18181B] hover:bg-stone-800 text-white text-xs font-medium px-4 py-2 rounded-lg"
               >
-                Done
+                Save &amp; Close
               </button>
             </div>
           </div>
@@ -513,6 +661,6 @@ export const App: React.FC = () => {
       )}
     </div>
   );
-};
+}
 
 export default App;

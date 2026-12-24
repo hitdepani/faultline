@@ -1,60 +1,86 @@
-# FaultLine — ConstructEd 2026 Devpost Project Write-Up
+# FaultLine — Build Beyond the Right Answer
 
-**Tagline:** *Diagnose the prerequisite fracture behind a passing grade.*  
-**Tracks:** App/Software Development · Machine Learning / AI Workflow  
-**Thematic Alignment:** Understand & Diagnose · Explain & Explore · Support & Empower
+**Tagline:** Exposing fragile mastery behind correct answers, tracing root-cause prerequisite fractures, and repairing understanding through interactive counterexamples.
 
----
-
-## 1. Educational Problem & Significance (30%)
-
-Modern education suffers from the **Passing-Grade Paradox (Illusion of Competence)**: high school and early undergraduate GPAs have climbed steadily while college readiness and conceptual transfer have declined. The root cause is structural — nearly every homework platform, LMS quiz, and AI homework helper evaluates only **surface answer accuracy**.
-
-A student can score 90–100% on calculus, programming, physics, or probability assignments by pattern-matching memorized templates or prompting an LLM for the final step, while silently carrying severe prerequisite fractures:
-- Answering *"No, |x - 2| + 3 is not differentiable at x = 2"* because they memorized *"absolute value is never differentiable"* rather than understanding two-sided secant convergence.
-- Getting the right output (`1, 2, 3`) for a recursive function by guessing *"it loops backwards"* instead of understanding LIFO call-stack frame isolation.
-- Computing $F = m(0) = 0$ on a kinematics exam while intuitively believing a moving object in frictionless space still needs a forward "impetus" force.
-- Recalling *"50%"* on the classic 99%-accurate diagnostic test riddle without being able to update posteriors when base-rate prevalence shifts from 1% to 0.1%.
-
-When these students reach upper-division courses or engineering roles, surface shortcuts collapse. **FaultLine** directly attacks this gap by shifting assessment from *"Did you get the right answer?"* to *"Is your underlying mental model sound, calibrated, and transferable?"*
+**Tracks:** App/Software Development · Understand & Diagnose · Explain & Explore · Support & Empower  
+**GitHub Repository:** https://github.com/hitdepani/faultline  
+**Live Prototype:** *(Add your live Netlify URL from `faultlinelive` once auto-deploy finishes)*
 
 ---
 
-## 2. Creativity & Originality (25%)
+## 1. The Educational Problem & Inspiration
 
-Instead of building another conversational AI tutor that hands out explanations (which often *deepens* the illusion of competence), FaultLine introduces a **4-stage Diagnostic & Repair Architecture**:
+Across secondary and early university STEM education, we face the **Passing-Grade Paradox**: student GPAs have remained steady or climbed over the last decade, yet college readiness and transfer performance in Calculus, Computer Science, Physics, and Statistics continue to decline.
 
-1. **Two-Tier Confidence-Calibrated Probes:** Every probe captures three orthogonal signals — (1) Surface Exam Answer, (2) Reasoning Justification (either structured mental-model selection or free-text natural-language explanation), and (3) Metacognitive Confidence (0–100%). This immediately distinguishes **Verified Mastery** from **Fragile Mastery (right answer, broken model)** and **High-Confidence Misconceptions (Hypercorrection Zone)**.
-2. **Bayesian Prerequisite Back-Propagation (Knowledge Graph):** Each domain is modeled as a 7-node Directed Acyclic Graph (DAG) of prerequisite concepts (28 nodes total across Calculus, CS & Algorithms, Classical Mechanics, and Probability). When a misconception is detected on a higher-level node, our Bayesian Knowledge Tracing (BKT) engine traces the fault backwards along prerequisite edges to flag the **upstream root-cause node** and marks dependent downstream nodes as fragile.
-3. **Interactive Counterexample Labs (Zero-Lecture Repair):** Rather than lecturing a student who holds a misconception, FaultLine launches a live, manipulable counterexample simulator tailored to that exact fracture — letting learners *watch their mental model break* in real time (e.g., zooming 12× into a sharp corner, stepping through LIFO stack frames, cutting thruster force to 0 N in frictionless space, or sliding base-rate prevalence from 1% to 0.1%).
-4. **Isomorphic Transfer Verification:** A fractured node in the DAG is only healed (`P(mastery) → 91%`) once the learner passes a structurally isomorphic transfer problem in an unfamiliar surface context.
+Why? Because almost every digital homework platform, LMS quiz, and AI homework helper grades **only the final answer**. When a student selects *"No, `f(x) = |x - 2|` is not differentiable at `x = 2`"* because they wrongly believe *"absolute value graphs have a hole and are discontinuous there,"* a traditional quiz awards **100% credit** and advances them to the next unit.
 
----
+Cognitive science calls this the **Illusion of Competence** (*fragile mastery*). A student looks proficient on paper while carrying silent prerequisite fractures that collapse the moment they encounter a novel transfer problem.
 
-## 3. Solution & Prototype Quality (25%)
-
-FaultLine is built as a production-ready, zero-backend-friction React 18 + TypeScript + Tailwind CSS application designed for instant deployment on **Netlify** or **Render**:
-
-- **Works 100% Out of the Box (Zero Login / Zero API Key Required):** Our deterministic Bayesian Knowledge Tracing + NLP Misconception Classifier runs locally in the browser so judges and students can test every domain, simulator, and calibration metric immediately — including a **1-click "Load Judge Demo"** button that demonstrates a 100% Exam Score masking a 67% Illusion of Competence Gap.
-- **Optional BYOK Live Gemini 2.0 Flash Integration:** Users can optionally supply a Gemini API key in-browser (stored only in volatile tab memory) to evaluate freeform natural-language student explanations with live Socratic feedback.
-- **Precision UI/UX Craft:** Engineered in a high-contrast Deep Midnight Navy (`#060B16` / `#0A1122` / `#38BDF8`) design language with `Plus Jakarta Sans` and `JetBrains Mono` typography, strict spatial alignment, a full Dark/Light theme toggle, and zero-penalty 3-level Socratic Hint Ladders (*Support & Empower*).
-- **Verified Engine Integrity:** Core Bayesian propagation, Brier score calculation, Illusion of Competence Gap metrics, freeform classification, and transfer-repair logic are backed by automated unit tests (`npm test` — 7/7 assertions passing).
+**FaultLine** was built directly around ConstructEd 2026's mission: *build beyond the right answer.*
 
 ---
 
-## 4. Depth of Evaluation & Planning (20%)
+## 2. What FaultLine Does
 
-FaultLine treats pedagogical measurement as a first-class product surface via a dedicated **Evaluation & Telemetry Dashboard**:
+FaultLine replaces right/wrong quizzing with a four-stage cognitive diagnostic loop, wrapped in a calm, editorial light-mode interface designed for focus and clarity:
 
-- **Live Psychometric Metrics:** Tracks **Surface Exam Score**, **True Mastery Rate**, **Illusion of Competence Gap**, **Brier Score**, **Expected Calibration Error (ECE)**, **Root Fractures Detected**, and **Transfer Recovery Rate**, plotted live on a **Metacognitive Calibration Curve** with **1-click JSON telemetry export**.
-- **Planned Empirical A/B Pilot Protocol:**
-  - *Design:* 4-week randomized crossover study ($N = 120$ first-year STEM undergraduates) comparing standard correctness-only homework feedback (Control) vs. FaultLine Two-Tier DAG + Counterexample Labs (Treatment).
-  - *Primary Endpoints:* (1) $\ge 25\%$ improvement on delayed isomorphic transfer exams, (2) $\ge 35\%$ reduction in Illusion of Competence Gap, (3) Brier Score convergence toward $\le 0.15$, and (4) inter-rater agreement between FaultLine's back-propagated root causes and faculty diagnostic rubrics.
-  - *Privacy & Pedagogical Guardrails:* Zero student PII stored server-side; all BKT inference runs client-side; Socratic hints carry zero grade penalties so students never suppress uncertainty to protect a grade.
-- **Roadmap Beyond ConstructEd 2026:** LTI 1.3 integration for Canvas/Gradescope, instructor cohort heatmaps showing class-wide prerequisite bottlenecks before midterms, and open JSON ontology authoring so educators can contribute custom domain DAGs.
+1. **Two-Tier Diagnostic Probes + Confidence Calibration**  
+   Across **4 STEM domains** (Calculus & Analysis, Computer Science & Algorithms, Classical Mechanics, Probability & Inference), **28 prerequisite DAG nodes**, and **12 curated trap probes**, students submit:
+   - Their final answer (what traditional exams grade)
+   - Their reasoning (*"Why?"* — via structured misconception models or freeform natural language)
+   - Their self-reported confidence (`10%–100%`)
+
+2. **Normal Quiz vs. FaultLine Live Comparison**  
+   After every attempt, learners and judges can toggle between **"What a Normal Quiz Shows"** (`✓ Correct! +10 pts`) and **"What FaultLine Reveals"** (misconception code, root-cause prerequisite node, Brier calibration penalty, and cognitive explanation). Every probe also includes a 1-click **"Demo: Simulate Fragile Student"** button so reviewers can observe fragile mastery in seconds.
+
+3. **Bayesian Knowledge Tracing (BKT) & Root-Cause Back-Propagation**  
+   When a student's reasoning fails—even behind a correct surface answer—FaultLine's deterministic BKT engine updates posterior mastery probabilities, **back-propagates fault probability to the exact upstream root-cause prerequisite** on an interactive SVG Skill Map, and flags downstream dependent concepts as fragile.
+
+4. **Interactive Counterexample Labs & Isomorphic Transfer Repair**  
+   Instead of dumping textbook paragraphs or spoiling answers, FaultLine offers a 3-level **Socratic Guidance Ladder** and **4 interactive visual counterexample labs** (Secant-Slope Zoom Microscope, Recursive Call-Stack Stepper, Frictionless Inertia Puck Lab, and Bayesian Base-Rate Explorer). A fractured concept node only heals on the Skill Map once the learner passes an **isomorphic transfer check**—a structurally identical problem in a fresh context.
+
+5. **Domain-Agnostic Custom Reasoning Stress-Tester (`Analyze Any Problem`)**  
+   To prove FaultLine generalizes beyond its 4 built-in STEM domains, any student or judge can paste *any* question, answer, and explanation (or click preloaded samples in **AP Biology**, **Linear Algebra**, and **Microeconomics**) to run a live **Reasoning Integrity Audit**. FaultLine scores shortcut/memorization risk (`0–100`), flags surface heuristics vs. causal mechanisms, and generates 3 tailored Socratic stress-test probes.
+
+6. **Psychometric Telemetry & Personalized Study Repair Plan**  
+   The Results dashboard quantifies the **Illusion of Competence Gap** (`Traditional Exam Score − True Verified Mastery`), **Brier Score**, **Expected Calibration Error (ECE)**, and **Transfer Recovery Rate**. Learners can export full session telemetry as `.json` or download a ready-to-use **Personalized Study Repair Plan (`.md`)** listing every detected misconception, root prerequisite, and core conceptual invariant.
 
 ---
 
-## 5. Transparent AI Disclosure
+## 3. How to Test FaultLine in 60 Seconds (Judge Walkthrough)
 
-In line with ConstructEd 2026's encouraged disclosure policy: AI coding assistants were used to accelerate TypeScript scaffolding, Tailwind UI refinement, and unit test generation. All pedagogical architecture, misconception taxonomies, Bayesian propagation logic, interactive counterexample simulations, and evaluation protocols were designed, verified, and tested end-to-end by the project author.
+We built an interactive **5-Step Judge Walkthrough** bar directly into the top of the app:
+1. **The Problem:** Toggle the hero's *Traditional LMS Quiz vs. FaultLine Diagnosis* card to see the Passing-Grade Paradox live.
+2. **Try a Trap Question:** Click **Demo: Simulate Fragile Student** on the Calculus Sharp Corner probe to trigger *Fragile Mastery* (`M-CALC-02`), then toggle *Normal Quiz vs. FaultLine* and manipulate the Secant Zoom Lab.
+3. **Inspect Skill Map:** Open the Prerequisite DAG to see how one flawed justification back-propagated to *Secant Slopes & Limit Definition*.
+4. **Test Any Question:** Open **Analyze Any Problem** and run the AP Biology or Linear Algebra reasoning audit (or type your own).
+5. **Impact & Study Plan:** Open **Results** to inspect the Illusion of Competence Gap and download your `.md` Study Repair Plan.
+
+---
+
+## 4. Architecture & Technical Implementation
+
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, custom interactive SVG DAG & physics/math simulations.
+- **Offline-First Deterministic Engine (`src/engine/diagnosticEngine.ts`):**
+  - Bayesian Knowledge Tracing (BKT) posterior updates (`pSlip = 0.08`, `pGuess = 0.15`)
+  - Prerequisite graph fault back-propagation and downstream fragility cascading
+  - Weighted keyword + token-overlap freeform misconception classifier
+  - Brier Score & 3-bin Expected Calibration Error (ECE)
+  - Automated unit test suite (`src/engine/diagnosticEngine.test.ts` — 7/7 assertions passing)
+- **Optional BYOK Live AI Upgrade:** Works 100% offline with zero API keys required. Users who optionally enter a Google AI Studio key (stored in browser memory only) unlock live **Gemini 2.0 Flash** freeform reasoning evaluation and custom Socratic probe generation, with automatic fallback to the deterministic engine.
+
+---
+
+## 5. Evaluation Plan & Future Roadmap
+
+- **Classroom Pilot Protocol:** A/B test two cohorts of introductory Calculus and CS1 students—Control (standard answer-only homework) vs. Treatment (FaultLine two-tier probes + counterexample repair)—measuring delayed transfer exam scores (+7 days), Illusion of Competence Gap reduction, and Brier calibration improvement.
+- **Next Milestones:**
+  - Teacher cohort heatmap showing class-wide root prerequisite fractures before midterm exams.
+  - LMS LTI 1.3 integration (Canvas, Moodle, Google Classroom) so instructors can embed FaultLine probes directly into existing assignments.
+  - Community-contributed JSON prerequisite graphs for AP Chemistry, Organic Chemistry, and Introductory Macroeconomics.
+
+---
+
+## 6. AI Usage Disclosure
+
+In accordance with ConstructEd 2026 guidelines, AI coding assistants were used during ideation, TypeScript scaffolding, UI/UX editorial refactoring, and test generation. All diagnostic algorithms, Bayesian update math, misconception taxonomies, and interactive counterexample simulations were reviewed, tested (`npm test`), and verified end-to-end.
